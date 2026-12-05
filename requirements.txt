@@ -1,0 +1,21 @@
+# OxyGuard AI - Phase II Python Dependencies
+# NOTE: Prepared for review. Do not install without explicit confirmation.
+# SQLite persistence uses Python's built-in sqlite3 module.
+
+# Web backend
+Flask>=3.1.0,<4.0.0
+Werkzeug>=3.1.0
+
+# AI / ML (Isolation Forest + XGBoost classification)
+scikit-learn>=1.8.0
+xgboost>=2.1.0
+numpy>=2.0.0
+pandas>=2.2.0
+scipy>=1.14.0
+joblib>=1.4.0
+
+# Telemetry simulator & HTTP client
+requests>=2.32.0
+
+# Testing
+pytest>=8.0.0
