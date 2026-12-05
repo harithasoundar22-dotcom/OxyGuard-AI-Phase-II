@@ -42,6 +42,55 @@ DEFAULT_WARDS: tuple[dict[str, object], ...] = (
     {"name": "General Ward", "baseline_flow_lpm": 65.0, "min_pressure_bar": 4.0},
 )
 
+# Ward-specific prototype normal baselines & variation spreads (SIMULATION ONLY).
+# Aligned with simulator profiles; NOT clinically validated limits.
+WARD_NORMAL_BASELINES: dict[str, dict[str, float]] = {
+    "ICU": {
+        "flow_mean": 185.0,
+        "flow_std": 8.0,
+        "pressure_mean": 7.9,
+        "pressure_std": 0.14,
+        "o2_mean": 95.6,
+        "o2_std": 0.30,
+        "temp_mean": 23.2,
+        "temp_std": 0.60,
+    },
+    "Emergency": {
+        "flow_mean": 120.0,
+        "flow_std": 7.5,
+        "pressure_mean": 7.7,
+        "pressure_std": 0.14,
+        "o2_mean": 95.4,
+        "o2_std": 0.30,
+        "temp_mean": 24.1,
+        "temp_std": 0.60,
+    },
+    "OT": {
+        "flow_mean": 75.0,
+        "flow_std": 7.0,
+        "pressure_mean": 8.1,
+        "pressure_std": 0.14,
+        "o2_mean": 96.0,
+        "o2_std": 0.30,
+        "temp_mean": 21.8,
+        "temp_std": 0.60,
+    },
+    "General Ward": {
+        "flow_mean": 65.0,
+        "flow_std": 7.0,
+        "pressure_mean": 7.5,
+        "pressure_std": 0.14,
+        "o2_mean": 95.1,
+        "o2_std": 0.30,
+        "temp_mean": 24.8,
+        "temp_std": 0.60,
+    },
+}
+
+# Consecutive valid readings required to confirm an AI-only anomaly per ward.
+# Deterministic safety-rule and potential-leak alerts NEVER wait for persistence.
+AI_ANOMALY_PERSISTENCE_COUNT: int = int(os.getenv("AI_ANOMALY_PERSISTENCE_COUNT", "3"))
+
 # Essential channels required for operational status evaluation.
 ESSENTIAL_SENSORS: tuple[str, ...] = (
     "oxygen_percent",

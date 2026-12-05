@@ -42,6 +42,26 @@ String TelemetryClient::buildJsonPayload(const SensorReading &r) const {
         return String(val, decimals);
     };
 
+    auto buildFaultChannelsJson = [](uint8_t mask) -> String {
+        String arr = "[";
+        bool first = true;
+        auto appendIf = [&](uint8_t bit, const char *name) {
+            if (mask & bit) {
+                if (!first) arr += ",";
+                arr += "\"";
+                arr += name;
+                arr += "\"";
+                first = false;
+            }
+        };
+        appendIf(FAULT_OXYGEN, "oxygen_percent");
+        appendIf(FAULT_PRESSURE, "pressure_bar");
+        appendIf(FAULT_FLOW, "flow_lpm");
+        appendIf(FAULT_TEMP, "temperature_c");
+        arr += "]";
+        return arr;
+    };
+
 #if USE_ARDUINOJSON
     JsonDocument doc;
     doc["device_id"] = DEVICE_ID;
@@ -50,46 +70,77 @@ String TelemetryClient::buildJsonPayload(const SensorReading &r) const {
     doc["uptime_ms"] = r.uptimeMs;
     doc["is_simulated"] = r.isSimulated;
     doc["fault_mask"] = r.faultMask;
-    if (!isnan(r.oxygenPercent)) doc["oxygen_percent"] = r.oxygenPercent;
-    if (!isnan(r.pressureBar)) doc["pressure_bar"] = r.pressureBar;
-    if (!isnan(r.flowLpm)) doc["flow_lpm"] = r.flowLpm;
-    if (!isnan(r.temperatureC)) doc["temperature_c"] = r.temperatureC;
-    if (!isnan(r.humidityPercent)) doc["humidity_percent"] = r.humidityPercent;
-    doc["consumption_lph"] = r.consumptionLph;
+    JsonArray fc = doc["faulted_channels"].to<JsonArray>();
+    if (r.faultMask & FAULT_OXYGEN)   fc.add("oxygen_percent");
+    if (r.faultMask & FAULT_PRESSURE) fc.add("pressure_bar");
+    if (r.faultMask & FAULT_FLOW)     fc.add("flow_lpm");
+    if (r.faultMask & FAULT_TEMP)     fc.add("temperature_c");
+    auto setNullableFloat = [&](const char *key, float val) {
+        if (isnan(val)) {
+            doc[key] = nullptr;
+        } else {
+            doc[key] = val;
+        }
+    };
+    setNullableFloat("oxygen_percent", r.oxygenPercent);
+    setNullableFloat("pressure_bar", r.pressureBar);
+    setNullableFloat("flow_lpm", r.flowLpm);
+    setNullableFloat("temperature_c", r.temperatureC);
+    setNullableFloat("humidity_percent", r.humidityPercent);
+    setNullableFloat("consumption_lph", r.consumptionLph);
 
     String out;
     serializeJson(doc, out);
     return out;
 #else
-    char buf[448];
+    String faultChannels = buildFaultChannelsJson(r.faultMask);
+    char buf[576];
     snprintf(
         buf,
         sizeof(buf),
         "{\"device_id\":\"%s\",\"ward\":\"%s\",\"firmware_version\":\"%s\","
         "\"uptime_ms\":%lu,\"is_simulated\":%s,\"fault_mask\":%u,"
+        "\"faulted_channels\":%s,"
         "\"oxygen_percent\":%s,\"pressure_bar\":%s,\"flow_lpm\":%s,"
-        "\"temperature_c\":%s,\"humidity_percent\":%s,\"consumption_lph\":%.2f}",
+        "\"temperature_c\":%s,\"humidity_percent\":%s,\"consumption_lph\":%s}",
         DEVICE_ID,
         WARD_NAME,
         FIRMWARE_VERSION,
         r.uptimeMs,
         r.isSimulated ? "true" : "false",
         r.faultMask,
+        faultChannels.c_str(),
         fmtFloat(r.oxygenPercent, 2).c_str(),
         fmtFloat(r.pressureBar, 2).c_str(),
         fmtFloat(r.flowLpm, 2).c_str(),
         fmtFloat(r.temperatureC, 2).c_str(),
         fmtFloat(r.humidityPercent, 1).c_str(),
-        r.consumptionLph
+        fmtFloat(r.consumptionLph, 2).c_str()
     );
     return String(buf);
 #endif
 }
 
 LocalSeverity TelemetryClient::parseClassification(const String &body) const {
-    if (body.indexOf("\"Critical\"") >= 0) return LOCAL_CRITICAL;
-    if (body.indexOf("\"Warning\"") >= 0)  return LOCAL_WARNING;
-    return LOCAL_NORMAL;
+    if (body.indexOf("\"operational_status\":\"Insufficient Sensor Data\"") >= 0 ||
+        body.indexOf("\"operational_status\": \"Insufficient Sensor Data\"") >= 0 ||
+        body.indexOf("\"Unavailable\"") >= 0) {
+        return LOCAL_INSUFFICIENT_DATA;
+    }
+    if (body.indexOf("\"operational_status\":\"Critical\"") >= 0 ||
+        body.indexOf("\"operational_status\": \"Critical\"") >= 0) {
+        return LOCAL_CRITICAL;
+    }
+    if (body.indexOf("\"operational_status\":\"Warning\"") >= 0 ||
+        body.indexOf("\"operational_status\": \"Warning\"") >= 0) {
+        return LOCAL_WARNING;
+    }
+    if (body.indexOf("\"operational_status\":\"Normal\"") >= 0 ||
+        body.indexOf("\"operational_status\": \"Normal\"") >= 0) {
+        return LOCAL_NORMAL;
+    }
+    // Never default an unrecognized status to Normal
+    return LOCAL_INSUFFICIENT_DATA;
 }
 
 bool TelemetryClient::postReading(const SensorReading &reading, TelemetryResponse &resp) {

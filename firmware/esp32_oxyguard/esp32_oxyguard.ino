@@ -33,8 +33,12 @@ void handleSerialCommands() {
         sensorManager.setSimScenario(SIM_DEMAND_SURGE);
     } else if (cmd == "s:overheat") {
         sensorManager.setSimScenario(SIM_OVERHEAT);
+    } else if (cmd == "s:fault") {
+        sensorManager.setSimScenario(SIM_SENSOR_FAULT);
+    } else if (cmd == "s:allfault") {
+        sensorManager.setSimScenario(SIM_ALL_FAULTED);
     } else {
-        Serial.println("[CMD] Unknown. Use: s:normal | s:leak | s:purity | s:surge | s:overheat");
+        Serial.println("[CMD] Use: s:normal | s:leak | s:purity | s:surge | s:overheat | s:fault | s:allfault");
         return;
     }
 
@@ -57,6 +61,21 @@ void setup() {
     sensorManager.begin();
     safetyController.begin();
     telemetryClient.begin();
+
+    // Take initial baseline reading before first telemetry interval
+    lastReading = sensorManager.readAll();
+    safetyController.evaluate(lastReading);
+}
+
+static void printFloatOrFault(const char *label, float val, const char *unit) {
+    Serial.print(label);
+    if (isnan(val)) {
+        Serial.print("FAULT/NULL ");
+    } else {
+        Serial.print(val, 2);
+        Serial.print(unit);
+        Serial.print(" ");
+    }
 }
 
 void loop() {
@@ -72,14 +91,15 @@ void loop() {
         lastReading = sensorManager.readAll();
         LocalSeverity localSev = safetyController.evaluate(lastReading);
 
+        Serial.print(lastReading.isSimulated ? "[SAMPLE][SIM:" : "[SAMPLE][HW:");
+        Serial.print(lastReading.isSimulated ? sensorManager.scenarioName() : "HAL");
+        Serial.print("] ");
+        printFloatOrFault("O2=", lastReading.oxygenPercent, "%");
+        printFloatOrFault("P=", lastReading.pressureBar, "bar");
+        printFloatOrFault("Flow=", lastReading.flowLpm, "L/m");
+        printFloatOrFault("T=", lastReading.temperatureC, "C");
         Serial.printf(
-            "[SAMPLE][%s] O2=%.1f%% P=%.2f bar Flow=%.1f L/m T=%.1fC H=%.1f%% Fault=0x%02X Local=%s\n",
-            lastReading.isSimulated ? "SIM" : "HW",
-            lastReading.oxygenPercent,
-            lastReading.pressureBar,
-            lastReading.flowLpm,
-            lastReading.temperatureC,
-            lastReading.humidityPercent,
+            "Fault=0x%02X Local=%s\n",
             lastReading.faultMask,
             safetyController.severityLabel(localSev)
         );

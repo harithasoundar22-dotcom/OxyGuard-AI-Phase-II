@@ -1,79 +1,79 @@
 # OxyGuard AI — Phase II System Architecture
 
-> **Safety Boundary:** OxyGuard AI Phase II is a monitoring and decision-support prototype. All physical demonstrations must use simulated sensor waveforms or a safe benchtop test setup (e.g., regulated compressed air / controlled ambient air). **Never connect prototype hardware directly to hospital medical oxygen infrastructure.**
+> **Safety & Prototype Boundary:** OxyGuard AI Phase II is a **low-voltage educational and research prototype**. All testing must use simulated sensor waveforms (`SIMULATION_MODE = 1`) or a safe non-medical benchtop air setup. **Never connect prototype hardware to live hospital medical oxygen infrastructure.** All safety thresholds are **PROTOTYPE DEMONSTRATION VALUES — NOT CLINICALLY VALIDATED**.
 
 ---
 
-## 1. End-to-End Architecture
+## 1. End-to-End Architecture (Current Stage & Planned Integration)
 
 ```mermaid
 flowchart LR
-    subgraph Edge["Edge Node (ESP32 - Arduino C++)"]
-        S1["DHT22 (Temp / Humidity)"]
-        S2["O2 Concentration HAL (TBD)"]
-        S3["Pressure HAL (TBD)"]
-        S4["Flow HAL (TBD)"]
-        SIM["Benchtop Simulator (SIMULATION_MODE=1)"]
+    subgraph Edge["Edge Node (ESP32 - Arduino IDE C++) [SIMULATION_MODE=1]"]
+        S1["DHT22 Driver / Sim (GPIO4)"]
+        S2["O2 Concentration HAL (TBD / Sim)"]
+        S3["Pressure HAL (TBD / Sim)"]
+        S4["Flow HAL (TBD / Sim)"]
         HAL["SensorManager HAL"]
-        SAFE["LocalSafetyController (LED / Buzzer)"]
-        BUF["Offline Ring Buffer"]
+        SAFE["LocalSafetyController (LED GPIO2 / Buzzer GPIO25)"]
+        BUF["24-Slot Offline Ring Buffer"]
         S1 --> HAL
         S2 --> HAL
         S3 --> HAL
         S4 --> HAL
-        SIM --> HAL
         HAL --> SAFE
         HAL --> BUF
     end
 
     subgraph Backend["Flask Backend (Python 3.14 + SQLite)"]
-        API["REST API (POST /api/telemetry, GET /api/*)"]
-        RULES["Clinical & Safety Rule Engine"]
-        IF["Isolation Forest (Anomaly Detection)"]
-        XGB["XGBoost (Normal / Warning / Critical)"]
+        API["Ingestion Blueprint (POST /api/telemetry, GET /api/devices, GET /api/alerts)"]
+        VAL["Pre-Storage Validation (NaN/Bounds/Explicit NULL Faults)"]
+        EVAL["Rule & Fault Evaluator (Stage 2A Active: rule_fallback_stage2a)"]
+        AI["Planned Stage 2B AI: Isolation Forest + XGBoost"]
         DB[("SQLite (oxyguard.db)")]
-        SSE["SSE Stream (/api/stream)"]
-        API --> RULES
-        RULES --> IF
-        IF --> XGB
-        XGB --> DB
-        XGB --> SSE
+        API --> VAL
+        VAL --> EVAL
+        EVAL -. "Stage 2B" .-> AI
+        EVAL --> DB
     end
 
-    subgraph UI["Real-Time Dashboard"]
-        DASH["Chart.js + Live KPIs + Alerts"]
+    subgraph Dashboard["Dashboard (Phase I Prototype / Stage 2B Live Integration)"]
+        UI["app.py + templates/index.html (Chart.js)"]
     end
 
-    BUF -- "HTTP POST /api/telemetry" --> API
-    API -- "201 Classification + Anomaly Flag" --> SAFE
-    SSE --> DASH
-    DB --> API
+    BUF -- "HTTP POST /api/telemetry + X-API-Key" --> API
+    API -- "201 operational_status + sensor_health" --> SAFE
+    DB -. "Stage 2B Live Sync" .-> UI
 ```
 
 ---
 
-## 2. Core Components
+## 2. Finalized Proposed Hardware Architecture
 
-| Layer | Directory / File | Responsibility |
-| :--- | :--- | :--- |
-| **Edge Firmware** | `firmware/esp32_oxyguard/` | Samples DHT22 + O2/pressure/flow HAL (or simulator), enforces local fail-safe indicators, buffers readings offline, and posts JSON over HTTP REST. |
-| **Database Layer** | `db/` | SQLite schema and data access for `wards`, `devices`, `sensor_readings`, `alerts`, and `tank_state`. |
-| **AI / ML Engine** | `ml/` | Hybrid inference pipeline: deterministic safety thresholds + `IsolationForest` anomaly scoring + `XGBoost` `Normal` / `Warning` / `Critical` classifier. |
-| **Backend Routes** | `routes/` + `app.py` | HTTP ingestion (`/api/telemetry`), dashboard aggregation (`/api/dashboard`), historical queries (`/api/chart/<hours>`), alert acknowledgement, and SSE streaming. |
-| **Simulator** | `simulator/` | Python multi-ward ESP32 simulator with fault injection (`leak`, `purity_drop`, `demand_surge`, `overheat`) for testing without hardware. |
-| **Tests** | `tests/` | `pytest` unit and integration suite covering ingestion validation, DB persistence, safety rules, and ML outputs. |
-| **Frontend** | `templates/index.html` | Real-time hospital monitoring dashboard with multi-sensor charts, AI anomaly/forecast panels, and alert controls. |
+- **Controller:** ESP32 DevKit (3.3 V logic, 2.4 GHz Wi-Fi STA, 12-bit ADC1 `GPIO32–GPIO39`).
+- **Power Supply:** Regulated 5 V USB bench supply feeding the ESP32 onboard 3.3 V LDO (`>= 500 mA` peak capability during Wi-Fi bursts). Any 5 V candidate sensor uses a common ground and resistor voltage divider so no ESP32 GPIO ever exceeds `3.3 V`.
+- **Wi-Fi / ADC2 Isolation:** Analog sensor placeholders are assigned exclusively to **ADC1** (`GPIO34`, `GPIO35`, `GPIO32`) because ESP32 ADC2 pins conflict with Wi-Fi.
+- **Sensor Abstraction (HAL):** Physical O2, pressure, and flow models remain unassumed (`Hardware*Stub` returning `NAN` + `SENSOR_NOT_CONFIGURED`) while `SIMULATION_MODE = 1` enables end-to-end telemetry testing without assuming purchased hardware.
+- **Data Provenance Distinction:** Every firmware and simulator payload carries `"is_simulated": true` (or `false` when `SIMULATION_MODE == 0`), `"fault_mask"`, and `"faulted_channels"`, persisted alongside readings in SQLite so simulated data is always distinguishable from hardware data.
 
 ---
 
-## 3. Hybrid AI & Safety Decision Pipeline
+## 3. Core Components
 
-Every incoming telemetry payload passes through three sequential stages before an alert or classification is returned:
+| Layer | Directory / File | Current Status | Responsibility |
+| :--- | :--- | :--- | :--- |
+| **Edge Firmware** | `firmware/esp32_oxyguard/` | Implemented (`SIMULATION_MODE=1`) | Samples DHT22/HAL or 7 simulation scenarios, enforces local LED/buzzer safety indicators, buffers offline, and posts JSON via HTTP REST. |
+| **Configuration** | `config.py` | Implemented | Central prototype thresholds (`NOT CLINICALLY VALIDATED`), plausibility bounds, API keys, and `SIMULATION_MODE` flag. |
+| **Database Layer** | `db/` | Implemented (SQLite) | Stores `wards`, `devices`, `sensor_readings` (preserving `NULL` on faulted channels), `alerts`, and `tank_state`. |
+| **Validation & Rules** | `services/` | Implemented (Stage 2A) | Validates bounds/types/`NULL` fault rules and separates `sensor_health` (`Healthy`, `Sensor Fault`, `All Sensors Faulted`) from `operational_status` (`Normal`, `Warning`, `Critical`, `Insufficient Sensor Data`). |
+| **Ingestion API** | `routes/telemetry.py` | Implemented (`telemetry_bp`) | `POST /api/telemetry`, `GET /api/devices`, `GET /api/alerts`. |
+| **Simulator** | `simulator/esp32_sim.py` | Implemented | Multi-ward Python telemetry & fault-injection client. |
+| **AI / ML Engine** | `ml/` | Planned (Stage 2B) | Isolation Forest anomaly detection + XGBoost classification + synthetic-only metric disclaimers. |
+| **Dashboard** | `app.py` + `templates/index.html` | Phase I intact | Preserved until Stage 2B live integration. |
 
-1. **Deterministic Safety Guardrails (Hard Rules):**
-   - Evaluates immediate clinical/equipment thresholds (`oxygen_percent < 90%`, `pressure_bar < 3.5 bar`, `temperature_c > 40°C`, or active hardware fault flags).
-   - Forces `Critical` classification immediately even if ML models have low confidence.
-2. **Unsupervised Anomaly Detection (Isolation Forest):**
-   - Inspects multi-sensor feature vectors (`oxygen_percent`, `pressure_bar`, `flow_lpm`, `temperature_c`, rolling deltas) to flag unexpected behavior such as gradual leaks, off-hour ICU spikes, or sensor drift.
-3. **Supervised Severity Classification (XGBoost):**
-   - Classifies system state into `Normal`, `Warning`, or `Critical` with probability confidence, driving dashboard risk badges, ward status, and ESP32 local LED/buzzer synchronization.
+---
+
+## 4. Operational Status vs. Sensor Fault Separation
+
+1. **Invalid / Unmarked Data:** Rejected with `400 Bad Request` before database storage (`NaN`, `Inf`, out-of-bounds, or `null` without an explicit fault/unconfigured declaration).
+2. **Partial Sensor Fault:** Faulted channels are stored as `NULL` (never coerced to `0`), a `category='sensor_fault'` alert is logged, and `operational_status` evaluates only remaining valid channels.
+3. **All Essential Sensors Faulted / Unavailable:** Both ESP32 `LocalSafetyController` and backend `evaluate_telemetry()` report **`Insufficient Sensor Data`** (never `"Normal"` or `0`).

@@ -27,7 +27,9 @@ enum SimScenario : uint8_t {
     SIM_LEAK_PRESSURE_DROP = 1,
     SIM_PURITY_DROP = 2,
     SIM_DEMAND_SURGE = 3,
-    SIM_OVERHEAT = 4
+    SIM_OVERHEAT = 4,
+    SIM_SENSOR_FAULT = 5,
+    SIM_ALL_FAULTED = 6
 };
 
 // Unified telemetry reading produced by either physical HAL drivers or simulator

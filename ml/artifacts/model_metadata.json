@@ -1,0 +1,327 @@
+{
+  "trained_at": "2026-12-05T07:41:47.773969+00:00",
+  "simulation_only": true,
+  "synthetic_metrics_notice": "SIMULATION RESULTS ONLY - SYNTHETIC DATASET METRICS, NOT REAL-WORLD HOSPITAL ACCURACY",
+  "prototype_threshold_notice": "PROTOTYPE DEMONSTRATION VALUES - NOT CLINICALLY VALIDATED",
+  "data_split_seeds": {
+    "train": 42,
+    "validation": 123,
+    "test": 99
+  },
+  "feature_columns": [
+    "oxygen_percent",
+    "pressure_bar",
+    "flow_lpm",
+    "temperature_c",
+    "flow_baseline_ratio",
+    "pressure_delta",
+    "flow_delta",
+    "rolling_flow_mean",
+    "hour_of_day"
+  ],
+  "ward_anomaly_features": [
+    "oxygen_percent",
+    "pressure_bar",
+    "flow_lpm",
+    "temperature_c",
+    "pressure_delta",
+    "flow_delta"
+  ],
+  "anomaly_feature_columns": [
+    "oxygen_percent",
+    "pressure_bar",
+    "temperature_c",
+    "flow_baseline_ratio",
+    "pressure_delta",
+    "flow_delta"
+  ],
+  "class_labels": {
+    "0": "Normal",
+    "1": "Warning",
+    "2": "Critical"
+  },
+  "ward_baselines": {
+    "ICU": 185.0,
+    "Emergency": 120.0,
+    "OT": 75.0,
+    "General Ward": 65.0
+  },
+  "train_samples": 3200,
+  "validation_samples": 2000,
+  "test_samples": 2000,
+  "xgboost_available": false,
+  "per_ward_tuning": {
+    "ICU": {
+      "contamination": 0.05,
+      "score_threshold": 0.0,
+      "target_fpr_met_on_validation": false,
+      "tradeoff_note": "Validation FPR <= 0.02 reduced abnormal recall excessively; selected best F1/FPR balance.",
+      "validation_metrics": {
+        "labels": [
+          "Normal",
+          "Abnormal"
+        ],
+        "fpr": 0.0597,
+        "precision": 0.4906,
+        "recall": 0.5417,
+        "f1_score": 0.5149,
+        "normal_support": 452,
+        "abnormal_support": 48,
+        "confusion_matrix": [
+          [
+            425,
+            27
+          ],
+          [
+            22,
+            26
+          ]
+        ]
+      }
+    },
+    "Emergency": {
+      "contamination": 0.02,
+      "score_threshold": 0.0,
+      "target_fpr_met_on_validation": true,
+      "tradeoff_note": "Validation FPR <= 0.02 target achieved.",
+      "validation_metrics": {
+        "labels": [
+          "Normal",
+          "Abnormal"
+        ],
+        "fpr": 0.0158,
+        "precision": 0.8333,
+        "recall": 0.614,
+        "f1_score": 0.7071,
+        "normal_support": 443,
+        "abnormal_support": 57,
+        "confusion_matrix": [
+          [
+            436,
+            7
+          ],
+          [
+            22,
+            35
+          ]
+        ]
+      }
+    },
+    "OT": {
+      "contamination": 0.05,
+      "score_threshold": 0.0,
+      "target_fpr_met_on_validation": false,
+      "tradeoff_note": "Validation FPR <= 0.02 reduced abnormal recall excessively; selected best F1/FPR balance.",
+      "validation_metrics": {
+        "labels": [
+          "Normal",
+          "Abnormal"
+        ],
+        "fpr": 0.0353,
+        "precision": 0.5897,
+        "recall": 0.4894,
+        "f1_score": 0.5349,
+        "normal_support": 453,
+        "abnormal_support": 47,
+        "confusion_matrix": [
+          [
+            437,
+            16
+          ],
+          [
+            24,
+            23
+          ]
+        ]
+      }
+    },
+    "General Ward": {
+      "contamination": 0.03,
+      "score_threshold": 0.0,
+      "target_fpr_met_on_validation": true,
+      "tradeoff_note": "Validation FPR <= 0.02 target achieved.",
+      "validation_metrics": {
+        "labels": [
+          "Normal",
+          "Abnormal"
+        ],
+        "fpr": 0.0142,
+        "precision": 0.875,
+        "recall": 0.5526,
+        "f1_score": 0.6774,
+        "normal_support": 424,
+        "abnormal_support": 76,
+        "confusion_matrix": [
+          [
+            418,
+            6
+          ],
+          [
+            34,
+            42
+          ]
+        ]
+      }
+    }
+  },
+  "per_ward_test_metrics": {
+    "ICU": {
+      "labels": [
+        "Normal",
+        "Abnormal"
+      ],
+      "fpr": 0.0535,
+      "precision": 0.6462,
+      "recall": 0.6,
+      "f1_score": 0.6222,
+      "normal_support": 430,
+      "abnormal_support": 70,
+      "confusion_matrix": [
+        [
+          407,
+          23
+        ],
+        [
+          28,
+          42
+        ]
+      ]
+    },
+    "Emergency": {
+      "labels": [
+        "Normal",
+        "Abnormal"
+      ],
+      "fpr": 0.0087,
+      "precision": 0.8333,
+      "recall": 0.5,
+      "f1_score": 0.625,
+      "normal_support": 460,
+      "abnormal_support": 40,
+      "confusion_matrix": [
+        [
+          456,
+          4
+        ],
+        [
+          20,
+          20
+        ]
+      ]
+    },
+    "OT": {
+      "labels": [
+        "Normal",
+        "Abnormal"
+      ],
+      "fpr": 0.045,
+      "precision": 0.475,
+      "recall": 0.5758,
+      "f1_score": 0.5205,
+      "normal_support": 467,
+      "abnormal_support": 33,
+      "confusion_matrix": [
+        [
+          446,
+          21
+        ],
+        [
+          14,
+          19
+        ]
+      ]
+    },
+    "General Ward": {
+      "labels": [
+        "Normal",
+        "Abnormal"
+      ],
+      "fpr": 0.0316,
+      "precision": 0.6889,
+      "recall": 0.5439,
+      "f1_score": 0.6078,
+      "normal_support": 443,
+      "abnormal_support": 57,
+      "confusion_matrix": [
+        [
+          429,
+          14
+        ],
+        [
+          26,
+          31
+        ]
+      ]
+    }
+  },
+  "isolation_forest_metrics": {
+    "labels": [
+      "Normal",
+      "Abnormal"
+    ],
+    "fpr": 0.0344,
+    "precision": 0.6437,
+    "recall": 0.56,
+    "f1_score": 0.5989,
+    "normal_support": 1800,
+    "abnormal_support": 200,
+    "confusion_matrix": [
+      [
+        1738,
+        62
+      ],
+      [
+        88,
+        112
+      ]
+    ]
+  },
+  "classifier_metrics": {
+    "mode": "rule_fallback",
+    "labels": [
+      "Normal",
+      "Warning",
+      "Critical"
+    ],
+    "precision_macro": 1.0,
+    "recall_macro": 1.0,
+    "f1_macro": 1.0,
+    "per_class": {
+      "Normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 1800
+      },
+      "Warning": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 100
+      },
+      "Critical": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 100
+      }
+    },
+    "confusion_matrix": [
+      [
+        1800,
+        0,
+        0
+      ],
+      [
+        0,
+        100,
+        0
+      ],
+      [
+        0,
+        0,
+        100
+      ]
+    ]
+  }
+}

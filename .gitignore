@@ -6,3 +6,12 @@ venv/
 *.db
 instance/
 *.log
+
+# Python test and cache files
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Local backups and editor files
+ml/artifacts/backup_stage2b/
+.vscode/

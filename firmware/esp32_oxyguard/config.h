@@ -56,12 +56,15 @@
 #define PIN_STATUS_LED    2    // Built-in status LED on most ESP32 DevKit boards
 
 // --- Local Edge Safety Thresholds (Fallback when backend is unreachable) ---
+// NOTE: PROTOTYPE DEMONSTRATION VALUES - NOT CLINICALLY VALIDATED.
 #define THRESH_OXYGEN_MIN_CRITICAL    90.0f  // % O2
 #define THRESH_OXYGEN_MIN_WARNING     93.0f  // % O2
 #define THRESH_PRESSURE_MIN_CRITICAL   3.5f  // bar
 #define THRESH_PRESSURE_MIN_WARNING    4.5f  // bar
+#define THRESH_PRESSURE_MAX_CRITICAL  15.0f  // bar
 #define THRESH_TEMP_MAX_WARNING       35.0f  // deg C
 #define THRESH_TEMP_MAX_CRITICAL      40.0f  // deg C
 #define THRESH_FLOW_MAX_WARNING      500.0f  // L/min
+#define THRESH_FLOW_MAX_CRITICAL     700.0f  // L/min
 
 #endif // OXYGUARD_CONFIG_H

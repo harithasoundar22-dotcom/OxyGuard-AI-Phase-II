@@ -10,10 +10,17 @@ void LocalSafetyController::begin() {
 }
 
 LocalSeverity LocalSafetyController::evaluate(const SensorReading &r) {
+    // If all 4 essential channels are unavailable/faulted, never report Normal
+    if (isnan(r.oxygenPercent) && isnan(r.pressureBar) &&
+        isnan(r.flowLpm) && isnan(r.temperatureC)) {
+        localSeverity_ = LOCAL_INSUFFICIENT_DATA;
+        return LOCAL_INSUFFICIENT_DATA;
+    }
+
     LocalSeverity sev = LOCAL_NORMAL;
 
-    // Sensor hardware fault (when not in simulation mode) escalates to Warning
-    if (!r.isSimulated && r.faultMask != FAULT_NONE) {
+    // Any partial sensor fault (simulated or hardware) escalates at least to Warning
+    if (r.faultMask != FAULT_NONE) {
         sev = LOCAL_WARNING;
     }
 
@@ -26,7 +33,8 @@ LocalSeverity LocalSafetyController::evaluate(const SensorReading &r) {
     }
 
     if (!isnan(r.pressureBar)) {
-        if (r.pressureBar < THRESH_PRESSURE_MIN_CRITICAL) {
+        if (r.pressureBar < THRESH_PRESSURE_MIN_CRITICAL ||
+            r.pressureBar > THRESH_PRESSURE_MAX_CRITICAL) {
             sev = LOCAL_CRITICAL;
         } else if (r.pressureBar < THRESH_PRESSURE_MIN_WARNING && sev < LOCAL_WARNING) {
             sev = LOCAL_WARNING;
@@ -41,8 +49,12 @@ LocalSeverity LocalSafetyController::evaluate(const SensorReading &r) {
         }
     }
 
-    if (!isnan(r.flowLpm) && r.flowLpm > THRESH_FLOW_MAX_WARNING && sev < LOCAL_WARNING) {
-        sev = LOCAL_WARNING;
+    if (!isnan(r.flowLpm)) {
+        if (r.flowLpm > THRESH_FLOW_MAX_CRITICAL) {
+            sev = LOCAL_CRITICAL;
+        } else if (r.flowLpm > THRESH_FLOW_MAX_WARNING && sev < LOCAL_WARNING) {
+            sev = LOCAL_WARNING;
+        }
     }
 
     localSeverity_ = sev;
@@ -69,6 +81,14 @@ void LocalSafetyController::updateIndicators() {
             digitalWrite(PIN_STATUS_LED, ledState_ ? HIGH : LOW);
             digitalWrite(PIN_BUZZER, ledState_ ? HIGH : LOW);
         }
+    } else if (effective == LOCAL_INSUFFICIENT_DATA) {
+        // Distinct rapid fault blink (350ms), buzzer silent (sensor unavailable)
+        digitalWrite(PIN_BUZZER, LOW);
+        if (now - lastToggleMs_ >= 350UL) {
+            lastToggleMs_ = now;
+            ledState_ = !ledState_;
+            digitalWrite(PIN_STATUS_LED, ledState_ ? HIGH : LOW);
+        }
     } else if (effective == LOCAL_WARNING) {
         // Medium blink, buzzer silent
         digitalWrite(PIN_BUZZER, LOW);
@@ -93,8 +113,9 @@ void LocalSafetyController::updateIndicators() {
 
 const char* LocalSafetyController::severityLabel(LocalSeverity sev) const {
     switch (sev) {
-        case LOCAL_CRITICAL: return "Critical";
-        case LOCAL_WARNING:  return "Warning";
-        default:             return "Normal";
+        case LOCAL_INSUFFICIENT_DATA: return "Insufficient Sensor Data";
+        case LOCAL_CRITICAL:          return "Critical";
+        case LOCAL_WARNING:           return "Warning";
+        default:                      return "Normal";
     }
 }

@@ -1,4 +1,4 @@
-"""Flask Blueprint for Phase II ESP32/simulator telemetry ingestion (Stage 2A)."""
+"""Flask Blueprint for Phase II ESP32/simulator telemetry ingestion & alerts."""
 
 from __future__ import annotations
 
@@ -7,13 +7,17 @@ from flask import Blueprint, current_app, jsonify, request
 import config
 from db.database import utc_now_iso
 from db.models import (
+    acknowledge_alert,
     apply_tank_consumption,
     get_alerts,
     get_devices,
+    get_recent_readings,
     insert_alert,
     insert_reading,
+    refill_tank,
     upsert_device,
 )
+from ml.inference import predict_telemetry
 from services.evaluator import evaluate_telemetry
 from services.validation import TelemetryValidationError, validate_telemetry_payload
 
@@ -33,7 +37,7 @@ def _is_authorized() -> bool:
 
 @telemetry_bp.route("/api/telemetry", methods=["POST"])
 def ingest_telemetry():
-    """Authenticate, validate, evaluate, and persist ESP32 or simulated telemetry."""
+    """Authenticate, validate, evaluate, run AI inference, and persist telemetry."""
     if not _is_authorized():
         return jsonify({"status": "error", "message": "Invalid or missing X-API-Key."}), 401
 
@@ -46,9 +50,20 @@ def ingest_telemetry():
     except TelemetryValidationError as exc:
         return jsonify({"status": "error", "errors": exc.errors}), 400
 
-    evaluation = evaluate_telemetry(reading)
     db_path = _get_db_path()
     now_iso = utc_now_iso()
+
+    # 1. Deterministic safety & sensor-fault evaluation always runs first
+    evaluation = evaluate_telemetry(reading)
+
+    # 2. Hybrid AI inference (Isolation Forest + optional XGBoost / rule fallback)
+    recent_ward = get_recent_readings(db_path, ward_name=reading.ward_name, limit=4)
+    ai_pred = predict_telemetry(
+        reading,
+        recent_ward,
+        rule_status=evaluation.operational_status,
+        artifacts_dir=current_app.config.get("ML_ARTIFACTS_DIR"),
+    )
 
     upsert_device(
         db_path,
@@ -74,7 +89,9 @@ def ingest_telemetry():
         fault_mask=reading.fault_mask,
         faulted_channels=evaluation.faulted_or_unconfigured,
         sensor_health=evaluation.sensor_health,
-        operational_status=evaluation.operational_status,
+        operational_status=ai_pred.final_status,
+        anomaly_score=ai_pred.anomaly_score,
+        is_anomaly=ai_pred.is_anomaly,
         timestamp=now_iso,
     )
 
@@ -83,8 +100,9 @@ def ingest_telemetry():
         liters_step = reading.flow_lpm * (5.0 / 60.0)
         apply_tank_consumption(db_path, liters_step)
 
+    combined_alerts = evaluation.alerts + ai_pred.extra_alerts
     triggered_alerts = []
-    for alert in evaluation.alerts:
+    for alert in combined_alerts:
         alert_id = insert_alert(
             db_path,
             ward_name=reading.ward_name,
@@ -102,13 +120,26 @@ def ingest_telemetry():
                 "status": "ok",
                 "reading_id": reading_id,
                 "timestamp": now_iso,
-                "operational_status": evaluation.operational_status,
-                "classification": evaluation.operational_status,
+                "operational_status": ai_pred.final_status,
+                "classification": ai_pred.final_status,
+                "ai_status": ai_pred.ai_status,
+                "ai_confidence": ai_pred.confidence,
                 "sensor_health": evaluation.sensor_health,
                 "faulted_channels": evaluation.faulted_or_unconfigured,
                 "is_simulated": reading.is_simulated,
-                "ml_mode": "rule_fallback_stage2a",
+                "ml_mode": ai_pred.ml_mode,
+                "anomaly": {
+                    "is_anomaly": ai_pred.is_anomaly,
+                    "confirmed_anomaly": ai_pred.confirmed_anomaly,
+                    "consecutive_anomalies": ai_pred.consecutive_anomalies,
+                    "score": ai_pred.anomaly_score,
+                    "confidence": ai_pred.anomaly_confidence,
+                    "potential_leak": ai_pred.potential_leak,
+                    "label": ai_pred.summary_label,
+                    "message": ai_pred.summary_message,
+                },
                 "threshold_notice": config.PROTOTYPE_THRESHOLD_NOTICE,
+                "synthetic_metrics_notice": config.SYNTHETIC_METRICS_NOTICE,
                 "alerts_triggered": triggered_alerts,
             }
         ),
@@ -129,3 +160,24 @@ def list_alerts():
     include_ack = request.args.get("all", "false").lower() in {"1", "true", "yes"}
     alerts = get_alerts(_get_db_path(), include_acknowledged=include_ack)
     return jsonify({"alerts": alerts})
+
+
+@telemetry_bp.route("/api/alerts/<int:alert_id>/ack", methods=["POST"])
+def ack_alert(alert_id: int):
+    """Acknowledge a persisted alert by ID."""
+    updated = acknowledge_alert(_get_db_path(), alert_id)
+    if not updated:
+        return (
+            jsonify({"status": "error", "message": "Alert not found or already acknowledged."}),
+            404,
+        )
+    return jsonify({"status": "ok", "alert_id": alert_id, "acknowledged": True})
+
+
+@telemetry_bp.route("/api/tank/refill", methods=["POST"])
+def refill_simulated_tank():
+    """Reset simulated tank level for bench/demo testing."""
+    body = request.get_json(silent=True) or {}
+    target = body.get("available_liters")
+    tank = refill_tank(_get_db_path(), available_liters=target)
+    return jsonify({"status": "ok", "tank": tank, "is_simulated": True})

@@ -22,6 +22,10 @@ public:
     bool begin() override { return true; }
 
     float readPercent(SensorHealth &healthOut) override {
+        if (scenario_ == SIM_SENSOR_FAULT || scenario_ == SIM_ALL_FAULTED) {
+            healthOut = SENSOR_FAULT_NAN;
+            return NAN;
+        }
         healthOut = SENSOR_SIMULATED;
         float wave = 0.25f * sinf(step_ * 0.15f);
         if (scenario_ == SIM_PURITY_DROP) {
@@ -43,6 +47,10 @@ public:
     bool begin() override { return true; }
 
     float readBar(SensorHealth &healthOut) override {
+        if (scenario_ == SIM_ALL_FAULTED) {
+            healthOut = SENSOR_FAULT_NAN;
+            return NAN;
+        }
         healthOut = SENSOR_SIMULATED;
         float wave = 0.08f * cosf(step_ * 0.20f);
         if (scenario_ == SIM_LEAK_PRESSURE_DROP) {
@@ -67,15 +75,19 @@ public:
     bool begin() override { return true; }
 
     float readLpm(SensorHealth &healthOut) override {
+        if (scenario_ == SIM_ALL_FAULTED) {
+            healthOut = SENSOR_FAULT_NAN;
+            return NAN;
+        }
         healthOut = SENSOR_SIMULATED;
-        float wave = 12.0f * sinf(step_ * 0.12f);
+        float wave = 8.0f * sinf(step_ * 0.12f);
         if (scenario_ == SIM_DEMAND_SURGE) {
             return 540.0f + wave; // High ward surge (> 500 L/min)
         }
         if (scenario_ == SIM_LEAK_PRESSURE_DROP) {
-            return 485.0f + wave; // Elevated flow during leak
+            return 405.0f + wave; // Elevated flow during leak
         }
-        return 390.0f + wave;
+        return 185.0f + wave; // Matches ICU baseline in config.py / esp32_sim.py
     }
 
 private:
@@ -91,6 +103,12 @@ public:
     bool begin() override { return true; }
 
     bool readTempHumidity(float &tempC, float &humidityPct, SensorHealth &healthOut) override {
+        if (scenario_ == SIM_ALL_FAULTED) {
+            healthOut = SENSOR_FAULT_NAN;
+            tempC = NAN;
+            humidityPct = NAN;
+            return false;
+        }
         healthOut = SENSOR_SIMULATED;
         float wave = 0.3f * sinf(step_ * 0.10f);
         humidityPct = 48.0f + wave * 2.0f;
@@ -235,6 +253,8 @@ const char* SensorManager::scenarioName() const {
         case SIM_PURITY_DROP:        return "purity_drop";
         case SIM_DEMAND_SURGE:       return "demand_surge";
         case SIM_OVERHEAT:           return "overheat";
+        case SIM_SENSOR_FAULT:       return "sensor_fault";
+        case SIM_ALL_FAULTED:        return "all_faulted";
         default:                     return "normal";
     }
 }
@@ -260,7 +280,7 @@ SensorReading SensorManager::readAll() {
         r.faultMask |= FAULT_TEMP;
     }
 
-    // Derived hourly consumption estimate when flow is valid
-    r.consumptionLph = isnan(r.flowLpm) ? 0.0f : (r.flowLpm * 0.92f);
+    // Derived hourly consumption estimate; keep NAN when flow is unavailable (never coerce to 0)
+    r.consumptionLph = isnan(r.flowLpm) ? NAN : (r.flowLpm * 0.92f);
     return r;
 }

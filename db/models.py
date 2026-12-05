@@ -229,3 +229,51 @@ def refill_tank(db_path: str | None, available_liters: float | None = None) -> d
         )
         updated = conn.execute("SELECT * FROM tank_state WHERE id = 1").fetchone()
     return dict(updated)
+
+
+def get_latest_ward_readings(db_path: str | None) -> list[dict[str, Any]]:
+    """Return the latest sensor reading for each ward present in sensor_readings."""
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT sr.*
+            FROM sensor_readings sr
+            INNER JOIN (
+                SELECT ward_name, MAX(id) AS max_id
+                FROM sensor_readings
+                GROUP BY ward_name
+            ) latest ON sr.id = latest.max_id
+            ORDER BY sr.ward_name ASC
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_chart_readings(
+    db_path: str | None,
+    *,
+    hours: int = 24,
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    """Return readings within the trailing `hours` window ordered oldest-first."""
+    import datetime
+
+    cutoff = (
+        datetime.datetime.now(datetime.timezone.utc)
+        - datetime.timedelta(hours=max(1, int(hours)))
+    ).isoformat()
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM (
+                SELECT *
+                FROM sensor_readings
+                WHERE timestamp >= ?
+                ORDER BY id DESC
+                LIMIT ?
+            ) sub
+            ORDER BY id ASC
+            """,
+            (cutoff, limit),
+        ).fetchall()
+    return [dict(row) for row in rows]

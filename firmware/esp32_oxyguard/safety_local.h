@@ -6,7 +6,8 @@
 enum LocalSeverity : uint8_t {
     LOCAL_NORMAL = 0,
     LOCAL_WARNING = 1,
-    LOCAL_CRITICAL = 2
+    LOCAL_CRITICAL = 2,
+    LOCAL_INSUFFICIENT_DATA = 3
 };
 
 class LocalSafetyController {
