@@ -1,0 +1,796 @@
+/* ==========================================================================
+   OxyGuard AI — Interactive Virtual Hardware Panel (Simulation Only)
+   Matches the existing dark theme of templates/index.html.
+   ========================================================================== */
+
+.vhw-panel {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(72, 187, 255, 0.22);
+    background: linear-gradient(160deg, rgba(11, 24, 44, 0.97), rgba(7, 16, 30, 0.98));
+}
+
+.vhw-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.vhw-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.vhw-subtitle {
+    margin: 6px 0 0;
+    color: #8fa5c0;
+    font-size: 13px;
+}
+
+.vhw-header-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.vhw-select {
+    background: rgba(17, 33, 58, 0.95);
+    color: #e8eff7;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.vhw-select:focus {
+    outline: none;
+    border-color: rgba(72, 187, 255, 0.6);
+}
+
+.vhw-btn {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(23, 44, 74, 0.9);
+    color: #dbe8f8;
+    padding: 8px 14px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    transition: all 0.18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.vhw-btn:hover:not(:disabled) {
+    color: #ffffff;
+    border-color: rgba(72, 187, 255, 0.65);
+    background: rgba(45, 118, 178, 0.35);
+    transform: translateY(-1px);
+}
+
+.vhw-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.vhw-btn-primary {
+    background: linear-gradient(135deg, rgba(27, 168, 240, 0.32), rgba(77, 96, 255, 0.32));
+    border-color: rgba(72, 187, 255, 0.55);
+    color: #eef7ff;
+}
+
+.vhw-btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, rgba(27, 168, 240, 0.5), rgba(77, 96, 255, 0.5));
+}
+
+.vhw-btn-active {
+    background: rgba(56, 193, 116, 0.22);
+    border-color: rgba(56, 193, 116, 0.65);
+    color: #8bf0b8;
+}
+
+.vhw-btn-danger-outline:hover:not(:disabled) {
+    border-color: rgba(255, 107, 107, 0.65);
+    background: rgba(255, 107, 107, 0.2);
+}
+
+.vhw-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 20px;
+    align-items: start;
+}
+
+/* ---------- Virtual Hardware Workbench (ESP32 + OLED + LEDs + Buzzer) ---------- */
+
+.vhw-bench {
+    background: radial-gradient(circle at top center, rgba(30, 58, 92, 0.35), rgba(5, 12, 23, 0.92));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 22px;
+    padding: 18px;
+    display: grid;
+    gap: 16px;
+}
+
+.vhw-board-row {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 16px;
+    align-items: stretch;
+}
+
+/* Realistic ESP32 DevKit PCB */
+.esp32-pcb {
+    position: relative;
+    background: linear-gradient(165deg, #16242d, #0f1921 65%, #0c141b);
+    border: 2px solid #2c4352;
+    border-radius: 14px;
+    padding: 14px 12px 18px;
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65), 0 10px 24px rgba(0, 0, 0, 0.38);
+    display: grid;
+    grid-template-columns: 62px 1fr 62px;
+    gap: 6px;
+    align-items: center;
+    min-height: 235px;
+}
+
+.esp32-pcb::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 10px;
+    border: 1px dashed rgba(130, 175, 200, 0.14);
+    pointer-events: none;
+}
+
+.esp32-pins {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 1;
+}
+
+.esp32-pin {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 9.5px;
+    color: #9dc0d6;
+    white-space: nowrap;
+}
+
+.esp32-pins-right .esp32-pin {
+    justify-content: flex-end;
+}
+
+.pin-pad {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #354754 28%, #d6b15c 35%, #f5d882 70%, #9b7a2c 100%);
+    flex-shrink: 0;
+    box-shadow: 0 0 4px rgba(214, 177, 92, 0.35);
+}
+
+.esp32-pin.pin-active .pin-pad {
+    box-shadow: 0 0 8px rgba(77, 196, 255, 0.95);
+}
+
+.esp32-pin.pin-fault .pin-pad {
+    box-shadow: 0 0 8px rgba(255, 197, 84, 0.95);
+}
+
+.esp32-pin.pin-alert .pin-pad {
+    box-shadow: 0 0 9px rgba(255, 92, 92, 0.95);
+}
+
+.esp32-pin.pin-power .pin-pad {
+    background: radial-gradient(circle, #354754 28%, #ff7b7b 35%, #ffaaaa 75%, #b53f3f 100%);
+}
+
+.esp32-pin.pin-gnd .pin-pad {
+    background: radial-gradient(circle, #2a343b 28%, #a6b4bf 35%, #cdd8e0 75%, #5c6a75 100%);
+}
+
+.esp32-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    height: 100%;
+    gap: 10px;
+    z-index: 1;
+}
+
+.esp32-antenna {
+    width: 78%;
+    height: 18px;
+    border: 1px solid #3a4a55;
+    border-radius: 4px;
+    background:
+        repeating-linear-gradient(
+            90deg,
+            transparent 0px,
+            transparent 5px,
+            rgba(218, 184, 100, 0.55) 5px,
+            rgba(218, 184, 100, 0.55) 7px
+        ),
+        #0c1217;
+}
+
+.esp32-shield {
+    width: 100%;
+    max-width: 118px;
+    background: linear-gradient(145deg, #c6d0d8, #8c98a3 55%, #b0bac2);
+    color: #1c2832;
+    border-radius: 6px;
+    border: 1px solid #d9e1e7;
+    padding: 12px 6px;
+    text-align: center;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.esp32-shield .chip-name {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.esp32-shield .chip-sub {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 8px;
+    margin-top: 3px;
+    opacity: 0.85;
+}
+
+.esp32-chip-status {
+    margin-top: 6px;
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(16, 30, 44, 0.86);
+    color: #7ee3ff;
+    font-size: 7.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
+.esp32-bottom-hw {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.esp32-tact-btn {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 7.5px;
+    color: #9cb2c5;
+    border: 1px solid #4d6272;
+    background: #1a2833;
+    border-radius: 4px;
+    padding: 2px 5px;
+}
+
+.esp32-usb {
+    width: 40px;
+    height: 15px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #cfd8de, #7b8894);
+    border: 1px solid #e1e8ed;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 7px;
+    color: #16222b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+}
+
+.esp32-board-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 11px;
+    color: #8ab4cf;
+    padding: 0 2px;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.vhw-conn-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.vhw-wire-chip {
+    background: rgba(17, 33, 56, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.vhw-wire-chip .wire-pin {
+    font-family: 'Consolas', 'Courier New', monospace;
+    color: #77ccff;
+    font-weight: 700;
+}
+
+.vhw-wire-chip .wire-val {
+    color: #dbe8f8;
+    font-family: 'Consolas', 'Courier New', monospace;
+}
+
+.vhw-wire-chip.is-fault {
+    border-color: rgba(255, 197, 84, 0.55);
+    background: rgba(74, 53, 14, 0.35);
+}
+
+.vhw-wire-chip.is-fault .wire-val {
+    color: #ffd77a;
+}
+
+/* ---------- Virtual SSD1306 I2C OLED Display ---------- */
+
+.oled-module {
+    background: linear-gradient(160deg, #1b2f52, #101e36);
+    border: 2px solid #2f4b78;
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.oled-pcb-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 10px;
+    color: #93b4dd;
+}
+
+.oled-screen {
+    background: #03070d;
+    border: 2px solid #222c3a;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'Consolas', 'Courier New', monospace;
+    min-height: 158px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: inset 0 0 18px rgba(0, 175, 255, 0.14);
+}
+
+.oled-band-yellow {
+    color: #ffe066;
+    font-size: 11px;
+    font-weight: 700;
+    border-bottom: 1px dashed rgba(255, 224, 102, 0.32);
+    padding-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.oled-band-blue {
+    color: #5ee7ff;
+    font-size: 12px;
+    line-height: 1.55;
+    padding-top: 6px;
+    flex: 1;
+    text-shadow: 0 0 6px rgba(94, 231, 255, 0.35);
+}
+
+.oled-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.oled-divider {
+    border-top: 1px dashed rgba(94, 231, 255, 0.25);
+    margin: 5px 0;
+}
+
+.oled-status-ok { color: #6ef2a8; }
+.oled-status-warn { color: #ffd966; }
+.oled-status-crit { color: #ff7e7e; }
+.oled-status-nodata { color: #c7d5e6; }
+
+.oled-footer {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 10px;
+    color: #7ea0c7;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+/* ---------- LED & Buzzer Output Strip ---------- */
+
+.vhw-outputs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.output-card {
+    background: rgba(13, 25, 44, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 7px;
+}
+
+.output-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #dbe8f8;
+}
+
+.output-state {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 10px;
+    color: #8fa5c0;
+}
+
+.led-bulb {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    background: #1a2433;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.led-bulb::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    width: 7px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.28);
+}
+
+.led-green.is-on {
+    background: radial-gradient(circle at 35% 35%, #b5ffd2, #23d16c 60%, #0f6f36);
+    border-color: #6df2a4;
+    box-shadow: 0 0 18px rgba(35, 209, 108, 0.85), 0 0 36px rgba(35, 209, 108, 0.35);
+}
+
+.led-yellow.is-on {
+    background: radial-gradient(circle at 35% 35%, #fff3b0, #f5b92d 60%, #8f6208);
+    border-color: #ffe07d;
+    box-shadow: 0 0 18px rgba(245, 185, 45, 0.85), 0 0 36px rgba(245, 185, 45, 0.35);
+}
+
+.led-yellow.is-blink {
+    animation: vhwBlinkYellow 0.85s infinite;
+}
+
+.led-yellow.is-fault-blink {
+    animation: vhwBlinkYellow 0.45s infinite;
+}
+
+.led-red.is-on {
+    background: radial-gradient(circle at 35% 35%, #ffd1d1, #ff4545 60%, #8a1414);
+    border-color: #ff9494;
+    box-shadow: 0 0 20px rgba(255, 69, 69, 0.9), 0 0 40px rgba(255, 69, 69, 0.4);
+}
+
+.led-red.is-blink {
+    animation: vhwBlinkRed 0.45s infinite;
+}
+
+.buzzer-disc {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #0e141c 22%, #2e3d4f 28%, #1a2430 68%, #47586c 100%);
+    border: 2px solid #47586c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    position: relative;
+}
+
+.buzzer-disc.is-active {
+    border-color: #ff7a7a;
+    color: #ff9494;
+    box-shadow: 0 0 18px rgba(255, 82, 82, 0.85);
+    animation: vhwBuzzerPulse 0.5s infinite;
+}
+
+@keyframes vhwBlinkYellow {
+    0%, 100% {
+        background: radial-gradient(circle at 35% 35%, #fff3b0, #f5b92d 60%, #8f6208);
+        border-color: #ffe07d;
+        box-shadow: 0 0 18px rgba(245, 185, 45, 0.85);
+    }
+    50% {
+        background: #2f2818;
+        border-color: rgba(255, 224, 125, 0.28);
+        box-shadow: none;
+    }
+}
+
+@keyframes vhwBlinkRed {
+    0%, 100% {
+        background: radial-gradient(circle at 35% 35%, #ffd1d1, #ff4545 60%, #8a1414);
+        border-color: #ff9494;
+        box-shadow: 0 0 20px rgba(255, 69, 69, 0.92);
+    }
+    50% {
+        background: #33191c;
+        border-color: rgba(255, 148, 148, 0.25);
+        box-shadow: none;
+    }
+}
+
+@keyframes vhwBuzzerPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(255, 82, 82, 0.8);
+    }
+    70% {
+        box-shadow: 0 0 0 12px rgba(255, 82, 82, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(255, 82, 82, 0);
+    }
+}
+
+/* ---------- Controls Column (Sliders, Fault Toggles, Scenarios) ---------- */
+
+.vhw-controls-col {
+    display: grid;
+    gap: 14px;
+}
+
+.vhw-subbox {
+    background: rgba(13, 25, 44, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    padding: 15px 16px;
+}
+
+.vhw-subbox-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+
+.vhw-subbox-head h3 {
+    margin: 0;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #b7cde7;
+}
+
+.vhw-slider-row {
+    margin-bottom: 12px;
+}
+
+.vhw-slider-row:last-child {
+    margin-bottom: 0;
+}
+
+.vhw-slider-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.vhw-slider-label {
+    color: #dbe8f8;
+    font-weight: 600;
+}
+
+.vhw-slider-pin {
+    font-family: 'Consolas', 'Courier New', monospace;
+    color: #77ccff;
+    font-size: 10px;
+    margin-left: 4px;
+}
+
+.vhw-slider-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.vhw-slider-val {
+    font-family: 'Consolas', 'Courier New', monospace;
+    color: #7be6aa;
+    font-weight: 700;
+    min-width: 72px;
+    text-align: right;
+}
+
+.vhw-slider-val.is-fault {
+    color: #ffd77a;
+}
+
+.vhw-num-input {
+    width: 68px;
+    background: rgba(8, 17, 30, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #e8eff7;
+    border-radius: 8px;
+    padding: 3px 6px;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 12px;
+}
+
+.vhw-fault-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: #b9cee6;
+    cursor: pointer;
+    user-select: none;
+}
+
+.vhw-fault-toggle input {
+    accent-color: #f5b92d;
+    cursor: pointer;
+}
+
+.vhw-range {
+    width: 100%;
+    accent-color: #4dc4ff;
+    cursor: pointer;
+}
+
+.vhw-range:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.vhw-action-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    align-items: center;
+}
+
+.vhw-scenario-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    gap: 8px;
+}
+
+.vhw-scenario-btn {
+    justify-content: center;
+    text-align: center;
+    padding: 9px 10px;
+    font-size: 11.5px;
+}
+
+.vhw-scenario-btn.is-selected {
+    border-color: rgba(77, 196, 255, 0.8);
+    background: rgba(77, 196, 255, 0.2);
+    color: #ffffff;
+}
+
+.vhw-feedback {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+    color: #b9cee6;
+}
+
+.vhw-feedback.is-loading {
+    border-color: rgba(77, 196, 255, 0.45);
+    background: rgba(77, 196, 255, 0.1);
+    color: #9be0ff;
+}
+
+.vhw-feedback.is-ok {
+    border-color: rgba(56, 193, 116, 0.45);
+    background: rgba(56, 193, 116, 0.12);
+    color: #8bf0b8;
+}
+
+.vhw-feedback.is-error {
+    border-color: rgba(255, 107, 107, 0.5);
+    background: rgba(255, 107, 107, 0.14);
+    color: #ff9c9c;
+}
+
+.vhw-pending-tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 197, 84, 0.18);
+    color: #ffd77a;
+    font-weight: 700;
+}
+
+.vhw-pending-tag.is-synced {
+    background: rgba(56, 193, 116, 0.18);
+    color: #7be6aa;
+}
+
+.vhw-pending-tag.is-hidden {
+    display: none;
+}
+
+/* Supply panel Refill Tank button */
+.supply-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.supply-feedback {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #8fa5c0;
+    min-height: 16px;
+}
+
+@media (max-width: 1120px) {
+    .vhw-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 720px) {
+    .vhw-board-row {
+        grid-template-columns: 1fr;
+    }
+    .vhw-outputs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .vhw-conn-grid {
+        grid-template-columns: 1fr;
+    }
+}

@@ -15,3 +15,6 @@ __pycache__/
 # Local backups and editor files
 ml/artifacts/backup_stage2b/
 .vscode/
+
+# PlatformIO build files
+.pio/

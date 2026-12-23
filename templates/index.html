@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='virtual_hardware.css') }}" />
     <style>
         :root {
             color-scheme: dark;
@@ -359,6 +360,7 @@
         </div>
         <nav class="nav">
             <a href="#section-kpi" class="active">Dashboard</a>
+            <a href="#section-virtual-hw">Virtual Hardware</a>
             <a href="#section-chart">Live Monitoring</a>
             <a href="#section-ai">AI Predictions</a>
             <a href="#section-supply">Supply &amp; Wards</a>
@@ -379,6 +381,204 @@
     </div>
 
     <div class="cards" id="section-kpi"></div>
+
+    <div class="section panel vhw-panel" id="section-virtual-hw">
+        <div class="vhw-header">
+            <div>
+                <div class="vhw-title-row">
+                    <h2>Virtual Hardware Panel (ESP32 DevKit Bench)</h2>
+                    <span class="badge sim">SIMULATED HARDWARE</span>
+                </div>
+                <p class="vhw-subtitle">
+                    Interactive virtual prototype connected directly to Flask, Rule Evaluator, Isolation Forest, and SQLite.
+                    OLED, LEDs, and buzzer update only from real backend responses.
+                </p>
+            </div>
+            <div class="vhw-header-controls">
+                <label for="vhwWardSelect" style="font-size:12px; color:#8fa5c0;">Ward:</label>
+                <select id="vhwWardSelect" class="vhw-select" aria-label="Target Ward">
+                    <option value="ICU">ICU</option>
+                    <option value="Emergency">Emergency</option>
+                    <option value="OT">OT</option>
+                    <option value="General Ward">General Ward</option>
+                </select>
+                <button type="button" id="vhwMuteBtn" class="vhw-btn">Sound: MUTED</button>
+            </div>
+        </div>
+
+        <div class="vhw-grid">
+            <!-- Left column: Realistic Virtual ESP32 + OLED + LEDs + Buzzer -->
+            <div class="vhw-bench">
+                <div class="vhw-board-row">
+                    <div class="esp32-pcb" aria-label="Virtual ESP32 DevKit Board">
+                        <div class="esp32-pins">
+                            <div class="esp32-pin pin-power"><span class="pin-pad"></span><span>3V3</span></div>
+                            <div class="esp32-pin pin-active" id="pinGpio34"><span class="pin-pad"></span><span>GPIO34</span></div>
+                            <div class="esp32-pin pin-active" id="pinGpio35"><span class="pin-pad"></span><span>GPIO35</span></div>
+                            <div class="esp32-pin pin-active" id="pinGpio32"><span class="pin-pad"></span><span>GPIO32</span></div>
+                            <div class="esp32-pin pin-active" id="pinGpio25"><span class="pin-pad"></span><span>GPIO25</span></div>
+                            <div class="esp32-pin"><span class="pin-pad"></span><span>GPIO27</span></div>
+                            <div class="esp32-pin pin-gnd"><span class="pin-pad"></span><span>GND</span></div>
+                        </div>
+
+                        <div class="esp32-center">
+                            <div class="esp32-antenna" title="2.4 GHz PCB Antenna"></div>
+                            <div class="esp32-shield">
+                                <div class="chip-name">ESP-WROOM-32</div>
+                                <div class="chip-sub">SIMULATED DEVKIT</div>
+                                <span id="esp32ChipStatus" class="esp32-chip-status">IDLE</span>
+                            </div>
+                            <div class="esp32-bottom-hw">
+                                <span class="esp32-tact-btn">EN</span>
+                                <span class="esp32-usb">USB-C</span>
+                                <span class="esp32-tact-btn">BOOT</span>
+                            </div>
+                        </div>
+
+                        <div class="esp32-pins esp32-pins-right">
+                            <div class="esp32-pin pin-gnd"><span>GND</span><span class="pin-pad"></span></div>
+                            <div class="esp32-pin pin-active" id="pinGpio22"><span>GPIO22</span><span class="pin-pad"></span></div>
+                            <div class="esp32-pin pin-active" id="pinGpio21"><span>GPIO21</span><span class="pin-pad"></span></div>
+                            <div class="esp32-pin pin-active" id="pinGpio4"><span>GPIO4</span><span class="pin-pad"></span></div>
+                            <div class="esp32-pin pin-active" id="pinGpio2"><span>GPIO2</span><span class="pin-pad"></span></div>
+                            <div class="esp32-pin"><span>GPIO16</span><span class="pin-pad"></span></div>
+                            <div class="esp32-pin pin-power"><span>VIN 5V</span><span class="pin-pad"></span></div>
+                        </div>
+                    </div>
+
+                    <div class="oled-module" aria-label="Virtual SSD1306 I2C OLED Display">
+                        <div class="oled-pcb-label">
+                            <span>SSD1306 0.96&quot; OLED</span>
+                            <span>I2C GPIO21/22</span>
+                        </div>
+                        <div class="oled-screen" id="vhwOledScreen">
+                            <div class="oled-band-yellow">
+                                <span id="oledHeaderLeft">VIRTUAL-ESP32-ICU-01</span>
+                                <span id="oledHeaderRight">SIM</span>
+                            </div>
+                            <div class="oled-band-blue" id="oledBody">
+                                <div class="oled-line"><span>AWAITING</span><span>TELEMETRY</span></div>
+                                <div class="oled-divider"></div>
+                                <div class="oled-line"><span>Click Send or a</span><span></span></div>
+                                <div class="oled-line"><span>Scenario button to</span><span></span></div>
+                                <div class="oled-line"><span>query Flask backend</span><span></span></div>
+                            </div>
+                        </div>
+                        <div class="oled-footer">
+                            <span id="oledFooterLeft">ML: --</span>
+                            <span id="oledFooterRight">RX: --</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="esp32-board-meta">
+                    <span id="esp32BoardId">VIRTUAL-ESP32-ICU-01 • SIMULATED</span>
+                    <span>ADC1 (34/35/32) • DHT22 (4) • I2C (21/22) • Buzzer (25)</span>
+                </div>
+
+                <div class="vhw-conn-grid">
+                    <div class="vhw-wire-chip"><span class="wire-pin">GPIO34 • O2 Sensor</span><span id="vhwWireO2" class="wire-val">--</span></div>
+                    <div class="vhw-wire-chip"><span class="wire-pin">GPIO35 • Pressure</span><span id="vhwWirePressure" class="wire-val">--</span></div>
+                    <div class="vhw-wire-chip"><span class="wire-pin">GPIO32 • Flow</span><span id="vhwWireFlow" class="wire-val">--</span></div>
+                    <div class="vhw-wire-chip"><span class="wire-pin">GPIO4 • DHT22 Temp</span><span id="vhwWireTemp" class="wire-val">--</span></div>
+                </div>
+
+                <div class="vhw-outputs" aria-label="Local Hardware Alert Indicators">
+                    <div class="output-card">
+                        <div id="vhwLedGreen" class="led-bulb led-green" role="img" aria-label="Green Normal LED"></div>
+                        <div class="output-label">Green LED (Normal)</div>
+                        <div id="vhwLedGreenState" class="output-state">AWAITING</div>
+                    </div>
+                    <div class="output-card">
+                        <div id="vhwLedYellow" class="led-bulb led-yellow" role="img" aria-label="Yellow Warning LED"></div>
+                        <div class="output-label">Yellow LED (Warning)</div>
+                        <div id="vhwLedYellowState" class="output-state">AWAITING</div>
+                    </div>
+                    <div class="output-card">
+                        <div id="vhwLedRed" class="led-bulb led-red" role="img" aria-label="Red Critical LED"></div>
+                        <div class="output-label">Red LED (Critical)</div>
+                        <div id="vhwLedRedState" class="output-state">AWAITING</div>
+                    </div>
+                    <div class="output-card">
+                        <div id="vhwBuzzer" class="buzzer-disc" role="img" aria-label="Piezo Buzzer Indicator">♪</div>
+                        <div class="output-label">Buzzer (GPIO25)</div>
+                        <div id="vhwBuzzerState" class="output-state">AWAITING</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right column: Interactive Sensor Inputs & 7 Scenario Buttons -->
+            <div class="vhw-controls-col">
+                <div class="vhw-subbox">
+                    <div class="vhw-subbox-head">
+                        <h3>Simulated Sensor Inputs</h3>
+                        <span id="vhwPendingTag" class="vhw-pending-tag is-synced">Awaiting first send</span>
+                    </div>
+
+                    <div class="vhw-slider-row">
+                        <div class="vhw-slider-top">
+                            <span><span class="vhw-slider-label">Oxygen Concentration</span><span class="vhw-slider-pin">GPIO34</span></span>
+                            <span class="vhw-slider-right">
+                                <label class="vhw-fault-toggle"><input type="checkbox" id="vhwO2Fault" /> Fault</label>
+                                <span id="vhwO2Val" class="vhw-slider-val">95.6%</span>
+                            </span>
+                        </div>
+                        <input id="vhwO2Slider" class="vhw-range" type="range" min="0" max="100" step="0.1" value="95.6" />
+                    </div>
+
+                    <div class="vhw-slider-row">
+                        <div class="vhw-slider-top">
+                            <span><span class="vhw-slider-label">Line Pressure</span><span class="vhw-slider-pin">GPIO35</span></span>
+                            <span class="vhw-slider-right">
+                                <label class="vhw-fault-toggle"><input type="checkbox" id="vhwPressureFault" /> Fault</label>
+                                <span id="vhwPressureVal" class="vhw-slider-val">7.9 bar</span>
+                            </span>
+                        </div>
+                        <input id="vhwPressureSlider" class="vhw-range" type="range" min="0" max="25" step="0.1" value="7.9" />
+                    </div>
+
+                    <div class="vhw-slider-row">
+                        <div class="vhw-slider-top">
+                            <span><span class="vhw-slider-label">Flow Rate</span><span class="vhw-slider-pin">GPIO32</span></span>
+                            <span class="vhw-slider-right">
+                                <label class="vhw-fault-toggle"><input type="checkbox" id="vhwFlowFault" /> Fault</label>
+                                <span id="vhwFlowVal" class="vhw-slider-val">185 L/m</span>
+                            </span>
+                        </div>
+                        <input id="vhwFlowSlider" class="vhw-range" type="range" min="0" max="1000" step="1" value="185" />
+                    </div>
+
+                    <div class="vhw-slider-row">
+                        <div class="vhw-slider-top">
+                            <span><span class="vhw-slider-label">Temperature (DHT22)</span><span class="vhw-slider-pin">GPIO4</span></span>
+                            <span class="vhw-slider-right">
+                                <label class="vhw-fault-toggle"><input type="checkbox" id="vhwTempFault" /> Fault</label>
+                                <input id="vhwTempNumber" class="vhw-num-input" type="number" min="-10" max="60" step="0.1" value="23.4" aria-label="Temperature value in Celsius" />
+                                <span id="vhwTempVal" class="vhw-slider-val">23.4 °C</span>
+                            </span>
+                        </div>
+                        <input id="vhwTempSlider" class="vhw-range" type="range" min="-10" max="60" step="0.1" value="23.4" />
+                    </div>
+
+                    <div class="vhw-action-bar">
+                        <button type="button" id="vhwSendBtn" class="vhw-btn vhw-btn-primary">Send Reading to Backend</button>
+                        <button type="button" id="vhwAutoStreamBtn" class="vhw-btn">Auto-Stream: OFF</button>
+                    </div>
+                </div>
+
+                <div class="vhw-subbox">
+                    <div class="vhw-subbox-head">
+                        <h3>Simulation Scenarios (7 Preset Tests)</h3>
+                        <span class="badge sim" style="font-size:10px; padding:3px 9px;">SIMULATED ONLY</span>
+                    </div>
+                    <div id="vhwScenarioGrid" class="vhw-scenario-grid">
+                        <span style="font-size:12px; color:#8fa5c0;">Loading scenarios from Flask...</span>
+                    </div>
+                    <div id="vhwFeedback" class="vhw-feedback">Connecting to Flask backend...</div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div class="section panel" id="section-chart">
         <div class="chart-header">
@@ -446,8 +646,14 @@
 
     <div class="section grid-2" id="section-supply">
         <div class="panel">
-            <h2>Oxygen Supply Prediction (Simulated Tank)</h2>
-            <p style="color:#8fa5c0; margin-top:6px;">Simulated tank level and remaining supply estimate.</p>
+            <div class="supply-head">
+                <div>
+                    <h2>Oxygen Supply Prediction (Simulated Tank)</h2>
+                    <p style="color:#8fa5c0; margin-top:6px;">Simulated tank level and remaining supply estimate.</p>
+                </div>
+                <button type="button" id="refillTankBtn" class="vhw-btn vhw-btn-primary">Refill Tank (100%)</button>
+            </div>
+            <div id="supplyFeedback" class="supply-feedback"></div>
             <div class="bar-meter">
                 <div id="supplyBar" class="bar-meter-inner" style="width:78%"></div>
             </div>
@@ -793,6 +999,10 @@
         });
     });
 
+    window.fetchDashboard = fetchDashboard;
+    window.fetchChart = fetchChart;
+    window.getActiveChartHours = () => activeHours;
+
     fetchDashboard();
     fetchChart(activeHours);
     setInterval(() => {
@@ -800,5 +1010,6 @@
         fetchChart(activeHours);
     }, 5000);
 </script>
+<script src="{{ url_for('static', filename='virtual_hardware.js') }}"></script>
 </body>
 </html>

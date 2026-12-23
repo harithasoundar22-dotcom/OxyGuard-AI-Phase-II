@@ -1,0 +1,31 @@
+# OxyGuard AI - Wokwi for VS Code Configuration (Stage 3)
+#
+# Compile first with PlatformIO so these files exist:
+#   .pio/build/esp32doit-devkit-v1/firmware.bin
+#   .pio/build/esp32doit-devkit-v1/firmware.elf
+
+[wokwi]
+version = 1
+rfc2217ServerPort = 4000
+firmware = '.pio/build/esp32doit-devkit-v1/firmware.bin'
+elf = '.pio/build/esp32doit-devkit-v1/firmware.elf'
+
+# ---------------------------------------------------------------------------
+# LOCAL NETWORKING NOTE (No Public Deployment Required):
+#
+# Option A — Private IoT Gateway (host.wokwi.internal:5000):
+#   Requires the Wokwi Private IoT Gateway (`wokwigw`) running locally on your
+#   computer. NOTE: `wokwigw` requires a PAID Wokwi Club / Hobby+ / Pro plan
+#   (it is NOT available on Wokwi's free tier).
+#   If you have a paid plan and `wokwigw` running on port 9011, uncomment:
+#
+# [net]
+# gateway = "ws://localhost:9011"
+#
+# Option B — Free Local Serial Bridge (works on Wokwi FREE tier):
+#   Uncomment below to expose Wokwi's simulated USB Serial port locally on
+#   TCP port 4000 so a small Python bridge script can forward telemetry to
+#   http://127.0.0.1:5000/api/telemetry with zero paid gateway required:
+#
+# rfc2217ServerPort = 4000
+# ---------------------------------------------------------------------------

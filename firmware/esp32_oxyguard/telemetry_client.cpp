@@ -39,7 +39,7 @@ size_t TelemetryClient::bufferedCount() const {
 String TelemetryClient::buildJsonPayload(const SensorReading &r) const {
     auto fmtFloat = [](float val, uint8_t decimals) -> String {
         if (isnan(val)) return String("null");
-        return String(val, decimals);
+        return String(val, static_cast<unsigned int>(decimals));
     };
 
     auto buildFaultChannelsJson = [](uint8_t mask) -> String {

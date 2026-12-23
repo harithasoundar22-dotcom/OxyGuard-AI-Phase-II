@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from flask import Blueprint, current_app, jsonify, request
 
 import config
@@ -19,13 +21,36 @@ from db.models import (
 )
 from ml.inference import predict_telemetry
 from services.evaluator import evaluate_telemetry
-from services.validation import TelemetryValidationError, validate_telemetry_payload
+from services.validation import (
+    TelemetryValidationError,
+    ValidatedTelemetry,
+    validate_telemetry_payload,
+)
+from simulator.esp32_sim import generate_telemetry_payload
 
 telemetry_bp = Blueprint("telemetry", __name__)
+
+VIRTUAL_SCENARIOS: tuple[dict[str, str], ...] = (
+    {"id": "normal", "label": "Normal"},
+    {"id": "leak", "label": "Leak"},
+    {"id": "purity_drop", "label": "Purity Drop"},
+    {"id": "demand_surge", "label": "Demand Surge"},
+    {"id": "overheat", "label": "Overheat"},
+    {"id": "sensor_fault", "label": "Sensor Fault"},
+    {"id": "all_faulted", "label": "All Sensors Faulted"},
+)
+_VALID_SCENARIO_IDS: frozenset[str] = frozenset(item["id"] for item in VIRTUAL_SCENARIOS)
 
 
 def _get_db_path() -> str:
     return str(current_app.config.get("DB_PATH") or config.DB_PATH)
+
+
+def _is_simulation_enabled() -> bool:
+    configured = current_app.config.get("SIMULATION_MODE")
+    if configured is None:
+        return config.SIMULATION_MODE
+    return bool(configured)
 
 
 def _is_authorized() -> bool:
@@ -35,20 +60,13 @@ def _is_authorized() -> bool:
     return bool(api_key) and api_key in valid_keys
 
 
-@telemetry_bp.route("/api/telemetry", methods=["POST"])
-def ingest_telemetry():
-    """Authenticate, validate, evaluate, run AI inference, and persist telemetry."""
-    if not _is_authorized():
-        return jsonify({"status": "error", "message": "Invalid or missing X-API-Key."}), 401
+def _process_telemetry_payload(payload: Any) -> tuple[dict[str, Any], ValidatedTelemetry]:
+    """Validate, evaluate, run AI inference, and persist a telemetry payload.
 
-    payload = request.get_json(silent=True)
-    if payload is None:
-        return jsonify({"status": "error", "message": "Request body must be valid JSON."}), 400
-
-    try:
-        reading = validate_telemetry_payload(payload)
-    except TelemetryValidationError as exc:
-        return jsonify({"status": "error", "errors": exc.errors}), 400
+    Shared by POST /api/telemetry (API-key protected) and
+    POST /api/virtual-device/send (simulation-only dashboard bench).
+    """
+    reading = validate_telemetry_payload(payload)
 
     db_path = _get_db_path()
     now_iso = utc_now_iso()
@@ -114,37 +132,165 @@ def ingest_telemetry():
         )
         triggered_alerts.append({"id": alert_id, **alert})
 
-    return (
-        jsonify(
-            {
-                "status": "ok",
-                "reading_id": reading_id,
-                "timestamp": now_iso,
-                "operational_status": ai_pred.final_status,
-                "classification": ai_pred.final_status,
-                "ai_status": ai_pred.ai_status,
-                "ai_confidence": ai_pred.confidence,
-                "sensor_health": evaluation.sensor_health,
-                "faulted_channels": evaluation.faulted_or_unconfigured,
-                "is_simulated": reading.is_simulated,
-                "ml_mode": ai_pred.ml_mode,
-                "anomaly": {
-                    "is_anomaly": ai_pred.is_anomaly,
-                    "confirmed_anomaly": ai_pred.confirmed_anomaly,
-                    "consecutive_anomalies": ai_pred.consecutive_anomalies,
-                    "score": ai_pred.anomaly_score,
-                    "confidence": ai_pred.anomaly_confidence,
-                    "potential_leak": ai_pred.potential_leak,
-                    "label": ai_pred.summary_label,
-                    "message": ai_pred.summary_message,
-                },
-                "threshold_notice": config.PROTOTYPE_THRESHOLD_NOTICE,
-                "synthetic_metrics_notice": config.SYNTHETIC_METRICS_NOTICE,
-                "alerts_triggered": triggered_alerts,
-            }
-        ),
-        201,
+    response_body: dict[str, Any] = {
+        "status": "ok",
+        "reading_id": reading_id,
+        "timestamp": now_iso,
+        "operational_status": ai_pred.final_status,
+        "classification": ai_pred.final_status,
+        "ai_status": ai_pred.ai_status,
+        "ai_confidence": ai_pred.confidence,
+        "sensor_health": evaluation.sensor_health,
+        "faulted_channels": evaluation.faulted_or_unconfigured,
+        "is_simulated": reading.is_simulated,
+        "ml_mode": ai_pred.ml_mode,
+        "anomaly": {
+            "is_anomaly": ai_pred.is_anomaly,
+            "confirmed_anomaly": ai_pred.confirmed_anomaly,
+            "consecutive_anomalies": ai_pred.consecutive_anomalies,
+            "score": ai_pred.anomaly_score,
+            "confidence": ai_pred.anomaly_confidence,
+            "potential_leak": ai_pred.potential_leak,
+            "label": ai_pred.summary_label,
+            "message": ai_pred.summary_message,
+        },
+        "threshold_notice": config.PROTOTYPE_THRESHOLD_NOTICE,
+        "synthetic_metrics_notice": config.SYNTHETIC_METRICS_NOTICE,
+        "alerts_triggered": triggered_alerts,
+    }
+    return response_body, reading
+
+
+@telemetry_bp.route("/api/telemetry", methods=["POST"])
+def ingest_telemetry():
+    """Authenticate, validate, evaluate, run AI inference, and persist telemetry."""
+    if not _is_authorized():
+        return jsonify({"status": "error", "message": "Invalid or missing X-API-Key."}), 401
+
+    payload = request.get_json(silent=True)
+    if payload is None:
+        return jsonify({"status": "error", "message": "Request body must be valid JSON."}), 400
+
+    try:
+        response_body, _ = _process_telemetry_payload(payload)
+    except TelemetryValidationError as exc:
+        return jsonify({"status": "error", "errors": exc.errors}), 400
+
+    return jsonify(response_body), 201
+
+
+@telemetry_bp.route("/api/virtual-device/scenarios", methods=["GET"])
+def list_virtual_scenarios():
+    """Return available virtual hardware scenarios and ward names."""
+    return jsonify(
+        {
+            "simulation_mode": _is_simulation_enabled(),
+            "scenarios": list(VIRTUAL_SCENARIOS),
+            "wards": [str(w["name"]) for w in config.DEFAULT_WARDS],
+        }
     )
+
+
+@telemetry_bp.route("/api/virtual-device/send", methods=["POST"])
+def send_virtual_device_telemetry():
+    """Ingest simulated telemetry from the dashboard Virtual Hardware Panel.
+
+    Disabled when SIMULATION_MODE is False. Always forces is_simulated=True so
+    simulated panel inputs can never be stored as physical hardware readings.
+    Reuses the exact same validation, evaluation, AI, and SQLite pipeline as
+    POST /api/telemetry.
+    """
+    if not _is_simulation_enabled():
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "message": "Virtual device endpoint is disabled when SIMULATION_MODE is false.",
+                }
+            ),
+            403,
+        )
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"status": "error", "message": "Request body must be a JSON object."}), 400
+
+    raw_ward = body.get("ward", "ICU")
+    if not isinstance(raw_ward, str) or not raw_ward.strip():
+        return jsonify({"status": "error", "errors": ["ward must be a non-empty string."]}), 400
+    ward = raw_ward.strip()
+
+    raw_device_id = body.get("device_id")
+    if raw_device_id is None or (isinstance(raw_device_id, str) and not raw_device_id.strip()):
+        device_id = f"VIRTUAL-ESP32-{ward.upper().replace(' ', '-')}-01"
+    elif isinstance(raw_device_id, str):
+        device_id = raw_device_id.strip()
+    else:
+        return jsonify({"status": "error", "errors": ["device_id must be a string."]}), 400
+
+    scenario_raw = body.get("scenario")
+    scenario_used: str | None = None
+    if scenario_raw is not None:
+        if not isinstance(scenario_raw, str) or scenario_raw not in _VALID_SCENARIO_IDS:
+            valid_list = ", ".join(sorted(_VALID_SCENARIO_IDS))
+            return (
+                jsonify(
+                    {
+                        "status": "error",
+                        "errors": [f"Unknown scenario '{scenario_raw}'. Valid options: {valid_list}."],
+                    }
+                ),
+                400,
+            )
+        step_raw = body.get("step", 0)
+        if isinstance(step_raw, bool) or not isinstance(step_raw, int):
+            return jsonify({"status": "error", "errors": ["step must be an integer."]}), 400
+        scenario_used = scenario_raw
+        telemetry_payload = generate_telemetry_payload(
+            ward=ward,
+            device_id=device_id,
+            scenario=scenario_used,
+            step=step_raw,
+        )
+        telemetry_payload["firmware_version"] = "virtual-panel-0.2.0"
+        telemetry_payload["is_simulated"] = True
+    else:
+        telemetry_payload = {
+            "device_id": device_id,
+            "ward": ward,
+            "firmware_version": "virtual-panel-0.2.0",
+            "is_simulated": True,
+            "fault_mask": body.get("fault_mask", 0),
+            "faulted_channels": body.get("faulted_channels"),
+            "unconfigured_channels": body.get("unconfigured_channels"),
+            "oxygen_percent": body.get("oxygen_percent"),
+            "pressure_bar": body.get("pressure_bar"),
+            "flow_lpm": body.get("flow_lpm"),
+            "temperature_c": body.get("temperature_c"),
+        }
+        if "humidity_percent" in body:
+            telemetry_payload["humidity_percent"] = body.get("humidity_percent")
+
+    try:
+        response_body, reading = _process_telemetry_payload(telemetry_payload)
+    except TelemetryValidationError as exc:
+        return jsonify({"status": "error", "errors": exc.errors}), 400
+
+    response_body["scenario"] = scenario_used
+    response_body["reading"] = {
+        "device_id": reading.device_id,
+        "ward": reading.ward_name,
+        "is_simulated": reading.is_simulated,
+        "fault_mask": reading.fault_mask,
+        "faulted_channels": response_body["faulted_channels"],
+        "oxygen_percent": reading.oxygen_percent,
+        "pressure_bar": reading.pressure_bar,
+        "flow_lpm": reading.flow_lpm,
+        "temperature_c": reading.temperature_c,
+        "humidity_percent": reading.humidity_percent,
+        "consumption_lph": reading.consumption_lph,
+    }
+    return jsonify(response_body), 201
 
 
 @telemetry_bp.route("/api/devices", methods=["GET"])

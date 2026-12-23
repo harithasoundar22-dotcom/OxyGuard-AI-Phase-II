@@ -400,6 +400,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     flask_app = Flask(__name__)
     flask_app.config["DB_PATH"] = config.DB_PATH
     flask_app.config["VALID_API_KEYS"] = config.VALID_API_KEYS
+    flask_app.config["SIMULATION_MODE"] = config.SIMULATION_MODE
     flask_app.config["ML_ARTIFACTS_DIR"] = str(
         Path(__file__).resolve().parent / "ml" / "artifacts"
     )
